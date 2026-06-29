@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Autonomous Agents</title>
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #111;
+    --panel: #1a1a1a;
+    --border: #2a2a2a;
+    --text: #ccc;
+    --text-dim: #777;
+    --accent: #e0e0e0;
+    --input-bg: #222;
+    --slider-track: #333;
+    --slider-thumb: #aaa;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    font-size: 12px;
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+  }
+
+  #panel {
+    width: 280px;
+    min-width: 280px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 16px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: #333 transparent;
+  }
+
+  #panel h1 {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+
+  .section-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-top: 12px;
+    margin-bottom: 4px;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+  }
+
+  .param-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 28px;
+  }
+
+  .param-row label {
+    font-size: 11px;
+    color: var(--text);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .param-row .right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 90px;
+    height: 4px;
+    background: var(--slider-track);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--slider-thumb);
+    cursor: pointer;
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--slider-thumb);
+    border: none;
+    cursor: pointer;
+  }
+
+  .val {
+    font-size: 10px;
+    color: var(--text-dim);
+    width: 32px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  button {
+    flex: 1;
+    padding: 7px 0;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--accent);
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  button:hover { background: #2a2a2a; }
+  button:active { background: #333; }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 28px;
+  }
+
+  .toggle-row label { font-size: 11px; }
+
+  .toggle {
+    position: relative;
+    width: 32px;
+    height: 16px;
+    cursor: pointer;
+  }
+
+  .toggle input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+
+  .toggle .track {
+    position: absolute;
+    inset: 0;
+    background: var(--slider-track);
+    border-radius: 8px;
+    transition: background 0.2s;
+  }
+
+  .toggle input:checked + .track {
+    background: #666;
+  }
+
+  .toggle .knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    background: var(--slider-thumb);
+    border-radius: 50%;
+    transition: transform 0.2s;
+  }
+
+  .toggle input:checked ~ .knob {
+    transform: translateX(16px);
+  }
+
+  #canvas-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  #stats {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    font-size: 10px;
+    color: var(--text-dim);
+    pointer-events: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  select {
+    font-family: inherit;
+    font-size: 11px;
+    color: var(--text);
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 2px 4px;
+    outline: none;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<div id="panel">
+  <h1>Autonomous Agents</h1>
+
+  <div class="section-label">Population</div>
+  <div class="param-row">
+    <label>Count</label>
+    <div class="right">
+      <input type="range" id="count" min="10" max="2000" value="300" step="10">
+      <span class="val" id="count-val">300</span>
+    </div>
+  </div>
+
+  <div class="section-label">Motion</div>
+  <div class="param-row">
+    <label>Max Speed</label>
+    <div class="right">
+      <input type="range" id="maxSpeed" min="0.5" max="8" value="2.5" step="0.1">
+      <span class="val" id="maxSpeed-val">2.5</span>
+    </div>
+  </div>
+  <div class="param-row">
+    <label>Max Force</label>
+    <div class="right">
+      <input type="range" id="maxForce" min="0.01" max="1" value="0.15" step="0.01">
+      <span class="val" id="maxForce-val">0.15</span>
+    </div>
+  </div>
+
+  <div class="section-label">Flow Field</div>
+  <div class="toggle-row">
+    <label>Enable</label>
+    <label class="toggle">
+      <input type="checkbox" id="flowEnabled" checked>
+      <span class="track"></span>
+      <span class="knob"></span>
+    </label>
+  </div>
+  <div class="param-row">
+    <label>Scale</label>
+    <div class="right">
+      <input type="range" id="flowScale" min="0.002" max="0.05" value="0.012" step="0.001">
+      <span class="val" id="flowScale-val">0.012</span>
+    </div>
+  </div>
+  <div class="param-row">
+    <label>Strength</label>
+    <div class="right">
+      <input type="range" id="flowStrength" min="0" max="3" value="1.2" step="0.05">
+      <span class="val" id="flowStrength-val">1.2</span>
+    </div>
+  </div>
+  <div class="param-row">
+    <label>Z Speed</label>
+    <div class="right">
+      <input type="range" id="flowZSpeed" min="0" max="0.01" value="0.002" step="0.0005">
+      <span class="val" id="flowZSpeed-val">0.002</span>
+    </div>
+  </div>
+
+  <div class="section-label">Separation</div>
+  <div class="toggle-row">
+    <label>Enable</label>
+    <label class="toggle">
+      <input type="checkbox" id="sepEnabled" checked>
+      <span class="track"></span>
+      <span class="knob"></span>
+    </label>
+  </div>
+  <div class="param-row">
+    <label>Radius</label>
+    <div class="right">
+      <input type="range" id="sepRadius" min="5" max="80" value="25" step="1">
+      <span class="val" id="sepRadius-val">25</span>
+    </div>
+  </div>
+  <div class="param-row">
+    <label>Strength</label>
+    <div class="right">
+      <input type="range" id="sepStrength" min="0" max="4" value="1.5" step="0.05">
+      <span class="val" id="sepStrength-val">1.5</span>
+    </div>
+  </div>
+
+  <div class="section-label">Cohesion</div>
+  <div class="toggle-row">
+    <label>Enable</label>
+    <label class="toggle">
+      <input type="checkbox" id="cohEnabled" checked>
+      <span class="track"></span>
+      <span class="knob"></span>
+    </label>
+  </div>
+  <div class="param-row">
+    <label>Radius</label>
+    <div class="right">
+      <input type="range" id="cohRadius" min="20" max="200" value="80" step="5">
+      <span class="val" id="cohRadius-val">80</span>
+    </div>
+  </div>
+  <div class="param-row">
+    <label>Strength</label>
+    <div class="right">
+      <input type="range" id="cohStrength" min="0" max="3" value="0.8" step="0.05">
+      <span class="val" id="cohStrength-val">0.8</span>
+    </div>
+  </div>
+
+  <div class="section-label">Alignment</div>
+  <div class="toggle-row">
+    <label>Enable</label>
+    <label class="toggle">
+      <input type="checkbox" id="aliEnabled" checked>
+      <span class="track"></span>
+      <span class="knob"></span>
+    </label>
+  </div>
+  <div class="param-row">
+    <label>Radius</label>
+    <div class="right">
+      <input type="range" id="aliRadius" min="20" max="200" value="60" step="5">
+      <span class="val" id="aliRadius-val">60</span>
+    </div>
+  </div>
+  <div class="param-row">
+    <label>Strength</label>
+    <div class="right">
+      <input type="range" id="aliStrength" min="0" max="3" value="0.6" step="0.05">
+      <span class="val" id="aliStrength-val">0.6</span>
+    </div>
+  </div>
+
+  <div class="section-label">Seek Cursor</div>
+  <div class="toggle-row">
+    <label>Enable</label>
+    <label class="toggle">
+      <input type="checkbox" id="seekEnabled">
+      <span class="track"></span>
+      <span class="knob"></span>
+    </label>
+  </div>
+  <div class="param-row">
+    <label>Strength</label>
+    <div class="right">
+      <input type="range" id="seekStrength" min="0" max="4" value="1.5" step="0.05">
+      <span class="val" id="seekStrength-val">1.5</span>
+    </div>
+  </div>
+
+  <div class="section-label">Display</div>
+  <div class="param-row">
+    <label>Agent Size</label>
+    <div class="right">
+      <input type="range" id="agentSize" min="1" max="6" value="2.5" step="0.5">
+      <span class="val" id="agentSize-val">2.5</span>
+    </div>
+  </div>
+  <div class="param-row">
+    <label>Line Length</label>
+    <div class="right">
+      <input type="range" id="lineLen" min="2" max="20" value="8" step="1">
+      <span class="val" id="lineLen-val">8</span>
+    </div>
+  </div>
+  <div class="param-row">
+    <label>Opacity</label>
+    <div class="right">
+      <input type="range" id="agentAlpha" min="0.1" max="1" value="0.8" step="0.05">
+      <span class="val" id="agentAlpha-val">0.80</span>
+    </div>
+  </div>
+  <div class="toggle-row">
+    <label>Show Flow Field</label>
+    <label class="toggle">
+      <input type="checkbox" id="showFlow">
+      <span class="track"></span>
+      <span class="knob"></span>
+    </label>
+  </div>
+  <div class="toggle-row">
+    <label>Wrap Edges</label>
+    <label class="toggle">
+      <input type="checkbox" id="wrapEdges" checked>
+      <span class="track"></span>
+      <span class="knob"></span>
+    </label>
+  </div>
+
+  <div class="section-label">Actions</div>
+  <div class="btn-row">
+    <button id="btn-reset">Reset</button>
+    <button id="btn-pause">Pause</button>
+    <button id="btn-export">Export PNG</button>
+  </div>
+</div>
+
+<div id="canvas-wrap">
+  <canvas id="canvas"></canvas>
+  <div id="stats"></div>
+</div>
+
+<script>
+// ── Perlin Noise (improved) ──────────────────────────────────────
+const Noise = (() => {
+  const perm = new Uint8Array(512);
+  const grad3 = [
+    [1,1,0],[-1,1,0],[1,-1,0],[-1,-1,0],
+    [1,0,1],[-1,0,1],[1,0,-1],[-1,0,-1],
+    [0,1,1],[0,-1,1],[0,1,-1],[0,-1,-1]
+  ];
+  function seed(s) {
+    const p = new Uint8Array(256);
+    for (let i = 0; i < 256; i++) p[i] = i;
+    for (let i = 255; i > 0; i--) {
+      s = (s * 16807 + 0) % 2147483647;
+      const j = s % (i + 1);
+      [p[i], p[j]] = [p[j], p[i]];
+    }
+    for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+  }
+  seed(Date.now());
+
+  function fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+  function dot3(g, x, y, z) { return g[0]*x + g[1]*y + g[2]*z; }
+  function lerp(a, b, t) { return a + t * (b - a); }
+
+  function noise3(x, y, z) {
+    const X = Math.floor(x) & 255, Y = Math.floor(y) & 255, Z = Math.floor(z) & 255;
+    x -= Math.floor(x); y -= Math.floor(y); z -= Math.floor(z);
+    const u = fade(x), v = fade(y), w = fade(z);
+    const A = perm[X]+Y, AA = perm[A]+Z, AB = perm[A+1]+Z;
+    const B = perm[X+1]+Y, BA = perm[B]+Z, BB = perm[B+1]+Z;
+    return lerp(
+      lerp(lerp(dot3(grad3[perm[AA]%12],x,y,z), dot3(grad3[perm[BA]%12],x-1,y,z),u),
+           lerp(dot3(grad3[perm[AB]%12],x,y-1,z), dot3(grad3[perm[BB]%12],x-1,y-1,z),u),v),
+      lerp(lerp(dot3(grad3[perm[AA+1]%12],x,y,z-1), dot3(grad3[perm[BA+1]%12],x-1,y,z-1),u),
+           lerp(dot3(grad3[perm[AB+1]%12],x,y-1,z-1), dot3(grad3[perm[BB+1]%12],x-1,y-1,z-1),u),v),w);
+  }
+  return { noise3, seed };
+})();
+
+// ── Canvas Setup ─────────────────────────────────────────────────
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const statsEl = document.getElementById('stats');
+let W, H, dpr;
+
+function resize() {
+  const wrap = document.getElementById('canvas-wrap');
+  dpr = window.devicePixelRatio || 1;
+  W = wrap.clientWidth;
+  H = wrap.clientHeight;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ── Parameters ───────────────────────────────────────────────────
+const P = {};
+const sliders = [
+  'count','maxSpeed','maxForce',
+  'flowScale','flowStrength','flowZSpeed',
+  'sepRadius','sepStrength',
+  'cohRadius','cohStrength',
+  'aliRadius','aliStrength',
+  'seekStrength',
+  'agentSize','lineLen','agentAlpha'
+];
+const toggles = ['flowEnabled','sepEnabled','cohEnabled','aliEnabled','seekEnabled','showFlow','wrapEdges'];
+
+function readParams() {
+  sliders.forEach(id => {
+    const el = document.getElementById(id);
+    P[id] = parseFloat(el.value);
+    document.getElementById(id + '-val').textContent =
+      P[id] < 1 ? P[id].toFixed(P[id] < 0.01 ? 4 : P[id] < 0.1 ? 3 : 2) : P[id] % 1 === 0 ? P[id] : P[id].toFixed(1);
+  });
+  toggles.forEach(id => { P[id] = document.getElementById(id).checked; });
+}
+
+sliders.forEach(id => document.getElementById(id).addEventListener('input', readParams));
+toggles.forEach(id => document.getElementById(id).addEventListener('change', readParams));
+readParams();
+
+// ── Mouse Tracking ───────────────────────────────────────────────
+let mouseX = -1, mouseY = -1, mouseInCanvas = false;
+const canvasEl = document.getElementById('canvas-wrap');
+canvasEl.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  mouseX = e.clientX - rect.left;
+  mouseY = e.clientY - rect.top;
+  mouseInCanvas = true;
+});
+canvasEl.addEventListener('mouseleave', () => { mouseInCanvas = false; });
+
+// ── Spatial Hash Grid ────────────────────────────────────────────
+class SpatialGrid {
+  constructor(cellSize, w, h) {
+    this.cs = cellSize;
+    this.cols = Math.ceil(w / cellSize);
+    this.rows = Math.ceil(h / cellSize);
+    this.cells = new Array(this.cols * this.rows);
+  }
+  clear() { this.cells.fill(null); }
+  key(x, y) {
+    const c = Math.floor(x / this.cs);
+    const r = Math.floor(y / this.cs);
+    if (c < 0 || c >= this.cols || r < 0 || r >= this.rows) return -1;
+    return r * this.cols + c;
+  }
+  insert(agent) {
+    const k = this.key(agent.x, agent.y);
+    if (k < 0) return;
+    agent._next = this.cells[k];
+    this.cells[k] = agent;
+  }
+  query(x, y, radius, out) {
+    const r = radius;
+    const minC = Math.max(0, Math.floor((x - r) / this.cs));
+    const maxC = Math.min(this.cols - 1, Math.floor((x + r) / this.cs));
+    const minR = Math.max(0, Math.floor((y - r) / this.cs));
+    const maxR = Math.min(this.rows - 1, Math.floor((y + r) / this.cs));
+    out.length = 0;
+    for (let row = minR; row <= maxR; row++) {
+      for (let col = minC; col <= maxC; col++) {
+        let a = this.cells[row * this.cols + col];
+        while (a) { out.push(a); a = a._next; }
+      }
+    }
+  }
+}
+
+// ── Agent ────────────────────────────────────────────────────────
+class Agent {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 0.5 + Math.random() * 1.5;
+    this.vx = Math.cos(angle) * speed;
+    this.vy = Math.sin(angle) * speed;
+    this.ax = 0;
+    this.ay = 0;
+    this._next = null;
+  }
+
+  applyForce(fx, fy) {
+    this.ax += fx;
+    this.ay += fy;
+  }
+
+  steerTo(tx, ty, maxSpeed, maxForce) {
+    let dx = tx - this.vx;
+    let dy = ty - this.vy;
+    const m = Math.sqrt(dx * dx + dy * dy);
+    if (m > maxForce) { dx = dx / m * maxForce; dy = dy / m * maxForce; }
+    return [dx, dy];
+  }
+
+  update(maxSpeed) {
+    this.vx += this.ax;
+    this.vy += this.ay;
+    const speed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+    if (speed > maxSpeed) {
+      this.vx = this.vx / speed * maxSpeed;
+      this.vy = this.vy / speed * maxSpeed;
+    }
+    this.x += this.vx;
+    this.y += this.vy;
+    this.ax = 0;
+    this.ay = 0;
+  }
+
+  wrap(w, h) {
+    if (this.x < 0) this.x += w;
+    else if (this.x > w) this.x -= w;
+    if (this.y < 0) this.y += h;
+    else if (this.y > h) this.y -= h;
+  }
+
+  bounce(w, h) {
+    if (this.x < 0) { this.x = 0; this.vx *= -1; }
+    else if (this.x > w) { this.x = w; this.vx *= -1; }
+    if (this.y < 0) { this.y = 0; this.vy *= -1; }
+    else if (this.y > h) { this.y = h; this.vy *= -1; }
+  }
+}
+
+// ── Simulation ───────────────────────────────────────────────────
+let agents = [];
+let grid;
+let zOff = 0;
+let paused = false;
+const neighbors = [];
+
+function spawnAgents(n) {
+  agents = [];
+  for (let i = 0; i < n; i++) {
+    agents.push(new Agent(Math.random() * W, Math.random() * H));
+  }
+}
+
+function syncAgentCount() {
+  const target = Math.round(P.count);
+  while (agents.length < target) agents.push(new Agent(Math.random() * W, Math.random() * H));
+  while (agents.length > target) agents.pop();
+}
+
+spawnAgents(P.count);
+
+function step() {
+  const maxR = Math.max(
+    P.sepEnabled ? P.sepRadius : 0,
+    P.cohEnabled ? P.cohRadius : 0,
+    P.aliEnabled ? P.aliRadius : 0
+  );
+  const cellSize = Math.max(maxR, 30);
+  grid = new SpatialGrid(cellSize, W, H);
+  grid.clear();
+  for (const a of agents) grid.insert(a);
+
+  for (const a of agents) {
+    // Flow field
+    if (P.flowEnabled) {
+      const angle = Noise.noise3(a.x * P.flowScale, a.y * P.flowScale, zOff) * Math.PI * 4;
+      const dx = Math.cos(angle) * P.maxSpeed;
+      const dy = Math.sin(angle) * P.maxSpeed;
+      const [fx, fy] = a.steerTo(dx, dy, P.maxSpeed, P.maxForce);
+      a.applyForce(fx * P.flowStrength, fy * P.flowStrength);
+    }
+
+    // Seek cursor
+    if (P.seekEnabled && mouseInCanvas) {
+      let dx = mouseX - a.x, dy = mouseY - a.y;
+      const m = Math.sqrt(dx * dx + dy * dy);
+      if (m > 0) {
+        dx = dx / m * P.maxSpeed;
+        dy = dy / m * P.maxSpeed;
+        const [fx, fy] = a.steerTo(dx, dy, P.maxSpeed, P.maxForce);
+        a.applyForce(fx * P.seekStrength, fy * P.seekStrength);
+      }
+    }
+
+    // Flocking behaviors — query once
+    if (P.sepEnabled || P.cohEnabled || P.aliEnabled) {
+      grid.query(a.x, a.y, maxR, neighbors);
+
+      let sx = 0, sy = 0, sc = 0; // separation
+      let cx = 0, cy = 0, cc = 0; // cohesion
+      let ax = 0, ay = 0, ac = 0; // alignment
+
+      for (let i = 0; i < neighbors.length; i++) {
+        const b = neighbors[i];
+        if (b === a) continue;
+        const ddx = a.x - b.x;
+        const ddy = a.y - b.y;
+        const d2 = ddx * ddx + ddy * ddy;
+
+        if (P.sepEnabled && d2 < P.sepRadius * P.sepRadius && d2 > 0) {
+          const d = Math.sqrt(d2);
+          sx += ddx / d / d;
+          sy += ddy / d / d;
+          sc++;
+        }
+        if (P.cohEnabled && d2 < P.cohRadius * P.cohRadius) {
+          cx += b.x; cy += b.y; cc++;
+        }
+        if (P.aliEnabled && d2 < P.aliRadius * P.aliRadius) {
+          ax += b.vx; ay += b.vy; ac++;
+        }
+      }
+
+      if (sc > 0) {
+        sx /= sc; sy /= sc;
+        const m = Math.sqrt(sx * sx + sy * sy);
+        if (m > 0) {
+          sx = sx / m * P.maxSpeed;
+          sy = sy / m * P.maxSpeed;
+          const [fx, fy] = a.steerTo(sx, sy, P.maxSpeed, P.maxForce);
+          a.applyForce(fx * P.sepStrength, fy * P.sepStrength);
+        }
+      }
+      if (cc > 0) {
+        cx /= cc; cy /= cc;
+        let dx = cx - a.x, dy = cy - a.y;
+        const m = Math.sqrt(dx * dx + dy * dy);
+        if (m > 0) {
+          dx = dx / m * P.maxSpeed;
+          dy = dy / m * P.maxSpeed;
+          const [fx, fy] = a.steerTo(dx, dy, P.maxSpeed, P.maxForce);
+          a.applyForce(fx * P.cohStrength, fy * P.cohStrength);
+        }
+      }
+      if (ac > 0) {
+        ax /= ac; ay /= ac;
+        const m = Math.sqrt(ax * ax + ay * ay);
+        if (m > 0) {
+          ax = ax / m * P.maxSpeed;
+          ay = ay / m * P.maxSpeed;
+          const [fx, fy] = a.steerTo(ax, ay, P.maxSpeed, P.maxForce);
+          a.applyForce(fx * P.aliStrength, fy * P.aliStrength);
+        }
+      }
+    }
+  }
+
+  for (const a of agents) {
+    a.update(P.maxSpeed);
+    if (P.wrapEdges) a.wrap(W, H);
+    else a.bounce(W, H);
+  }
+
+  zOff += P.flowZSpeed;
+}
+
+// ── Rendering ────────────────────────────────────────────────────
+function drawFlowField() {
+  const step = 20;
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += step) {
+    for (let y = 0; y < H; y += step) {
+      const angle = Noise.noise3(x * P.flowScale, y * P.flowScale, zOff) * Math.PI * 4;
+      const len = 10;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(angle) * len, y + Math.sin(angle) * len);
+      ctx.stroke();
+    }
+  }
+}
+
+function draw() {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+
+  if (P.showFlow && P.flowEnabled) drawFlowField();
+
+  const r = P.agentSize;
+  const ll = P.lineLen;
+  const alpha = P.agentAlpha;
+
+  ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
+  ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+  ctx.lineWidth = 1;
+
+  for (const a of agents) {
+    const speed = Math.sqrt(a.vx * a.vx + a.vy * a.vy);
+    const nx = speed > 0 ? a.vx / speed : 0;
+    const ny = speed > 0 ? a.vy / speed : 0;
+
+    // Direction line
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(a.x + nx * ll, a.y + ny * ll);
+    ctx.stroke();
+
+    // Circle body
+    ctx.beginPath();
+    ctx.arc(a.x, a.y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// ── Loop ─────────────────────────────────────────────────────────
+let lastTime = 0;
+let frameCount = 0;
+let fps = 0;
+let fpsTimer = 0;
+
+function loop(t) {
+  requestAnimationFrame(loop);
+  const dt = t - lastTime;
+  lastTime = t;
+  fpsTimer += dt;
+  frameCount++;
+  if (fpsTimer >= 500) {
+    fps = Math.round(frameCount / (fpsTimer / 1000));
+    fpsTimer = 0;
+    frameCount = 0;
+  }
+
+  syncAgentCount();
+
+  if (!paused) step();
+  draw();
+
+  statsEl.textContent = `${agents.length} agents · ${fps} fps`;
+}
+requestAnimationFrame(loop);
+
+// ── Controls ─────────────────────────────────────────────────────
+document.getElementById('btn-reset').addEventListener('click', () => {
+  readParams();
+  Noise.seed(Date.now());
+  zOff = 0;
+  spawnAgents(P.count);
+});
+
+document.getElementById('btn-pause').addEventListener('click', (e) => {
+  paused = !paused;
+  e.target.textContent = paused ? 'Play' : 'Pause';
+});
+
+document.getElementById('btn-export').addEventListener('click', () => {
+  const exportCanvas = document.createElement('canvas');
+  exportCanvas.width = W * 2;
+  exportCanvas.height = H * 2;
+  const ectx = exportCanvas.getContext('2d');
+  ectx.setTransform(2, 0, 0, 2, 0, 0);
+
+  ectx.fillStyle = '#000';
+  ectx.fillRect(0, 0, W, H);
+
+  if (P.showFlow && P.flowEnabled) {
+    const flowStep = 20;
+    ectx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ectx.lineWidth = 1;
+    for (let x = 0; x < W; x += flowStep) {
+      for (let y = 0; y < H; y += flowStep) {
+        const angle = Noise.noise3(x * P.flowScale, y * P.flowScale, zOff) * Math.PI * 4;
+        ectx.beginPath();
+        ectx.moveTo(x, y);
+        ectx.lineTo(x + Math.cos(angle) * 10, y + Math.sin(angle) * 10);
+        ectx.stroke();
+      }
+    }
+  }
+
+  const r = P.agentSize;
+  const ll = P.lineLen;
+  const alpha = P.agentAlpha;
+  ectx.strokeStyle = `rgba(255,255,255,${alpha})`;
+  ectx.fillStyle = `rgba(255,255,255,${alpha})`;
+  ectx.lineWidth = 1;
+
+  for (const a of agents) {
+    const speed = Math.sqrt(a.vx * a.vx + a.vy * a.vy);
+    const nx = speed > 0 ? a.vx / speed : 0;
+    const ny = speed > 0 ? a.vy / speed : 0;
+    ectx.beginPath();
+    ectx.moveTo(a.x, a.y);
+    ectx.lineTo(a.x + nx * ll, a.y + ny * ll);
+    ectx.stroke();
+    ectx.beginPath();
+    ectx.arc(a.x, a.y, r, 0, Math.PI * 2);
+    ectx.fill();
+  }
+
+  exportCanvas.toBlob(blob => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = 'agents_' + Date.now() + '.png';
+    link.href = url;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, 'image/png');
+});
+</script>
+</body>
+</html>
